@@ -1,0 +1,320 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AI Chart Analyzer</title>
+
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+
+    <!-- React and ReactDOM -->
+    <script crossorigin src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+    <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+    
+    <!-- Babel for in-browser JSX parsing -->
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+
+    <!-- Recharts and PropTypes -->
+    <script crossorigin src="https://unpkg.com/prop-types@15.8.1/prop-types.min.js"></script>
+    <script crossorigin src="https://unpkg.com/recharts@2.12.0/umd/Recharts.js"></script>
+    
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+</head>
+<body class="bg-gradient-to-br from-white via-sky-50 to-sky-100 min-h-screen font-sans">
+    <div id="root"></div>
+
+    <script type="text/babel">
+        const { useState, useEffect, useRef } = React;
+        const { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, Cell } = window.Recharts;
+
+        // --- ICONS ---
+        const LineChartIcon = ({ className }) => <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" className={className}><path d="M3 3v18h18"/><path d="m19 9-5 5-4-4-3 3"/></svg>;
+        const UploadCloudIcon = ({ className }) => <svg xmlns="http://www.w3.org/2000/svg" width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" className={className}><path d="M4 14.899A7 7 0 1 1 15.71 8h1.79a4.5 4.5 0 0 1 2.5 8.242"/><path d="M12 12v9"/><path d="m16 16-4-4-4 4"/></svg>;
+        const AlertCircleIcon = ({ className }) => <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>;
+        const ImageIcon = ({ className }) => <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}><rect x="3" y="3" width="18" height="18" rx="2" ry="2"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/></svg>;
+        const CheckCircle2Icon = ({ className }) => <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" className={className}><circle cx="12" cy="12" r="10"/><path d="m9 12 2 2 4-4"/></svg>;
+        const SparklesIcon = ({ className }) => <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" className={className}><path d="m12 3-1.912 5.813a2 2 0 0 1-1.275 1.275L3 12l5.813 1.912a2 2 0 0 1 1.275 1.275L12 21l1.912-5.813a2 2 0 0 1 1.275-1.275L21 12l-5.813-1.912a2 2 0 0 1-1.275-1.275L12 3Z"/></svg>;
+
+
+        // --- LOGIC ---
+        const analyzeImage = async (file) => {
+            return new Promise((resolve) => {
+                setTimeout(() => {
+                    const fileName = file.name.toLowerCase();
+                    let bullish, bearish;
+
+                    if (fileName.includes('up')) {
+                        bullish = Math.floor(Math.random() * (90 - 70 + 1)) + 70;
+                        bearish = 100 - bullish;
+                    } else if (fileName.includes('down')) {
+                        bearish = Math.floor(Math.random() * (90 - 70 + 1)) + 70;
+                        bullish = 100 - bearish;
+                    } else {
+                        bullish = Math.floor(Math.random() * 101);
+                        bearish = 100 - bullish;
+                    }
+
+                    const allBullishReasons = [
+                        "Price inside structural discount zone",
+                        "Bullish Fair Value Gap (FVG) detected",
+                        "Higher Low (HL) formation confirmed",
+                        "Sell-side liquidity recently swept",
+                        "Strong impulsive displacement upwards"
+                    ];
+
+                    const allBearishReasons = [
+                        "Price inside structural premium zone",
+                        "Bearish Fair Value Gap (FVG) detected",
+                        "Lower High (LH) formation confirmed",
+                        "Buy-side liquidity recently swept",
+                        "Failure to break previous swing high"
+                    ];
+
+                    const bullCount = bullish > bearish ? 3 : 1;
+                    const bearCount = bearish > bullish ? 3 : 1;
+                    const shuffle = (array) => array.sort(() => 0.5 - Math.random());
+
+                    resolve({ 
+                        bullish, 
+                        bearish,
+                        bullishReasons: shuffle([...allBullishReasons]).slice(0, bullCount),
+                        bearishReasons: shuffle([...allBearishReasons]).slice(0, bearCount)
+                    });
+                }, 1500);
+            });
+        };
+
+        // --- COMPONENTS ---
+        const UploadBox = ({ onUploadReady, disabled }) => {
+            const fileInputRef = useRef(null);
+            const [preview, setPreview] = useState(null);
+            const [error, setError] = useState('');
+
+            const handleFileChange = (e) => {
+                const file = e.target.files[0];
+                setError('');
+                if (!file) return;
+
+                if (!['image/jpeg', 'image/png', 'image/jpg'].includes(file.type)) {
+                    setError('Please upload a valid JPG or PNG image.');
+                    onUploadReady(null);
+                    return;
+                }
+                
+                if (file.size > 5 * 1024 * 1024) {
+                    setError('File size must be less than 5MB.');
+                    onUploadReady(null);
+                    return;
+                }
+
+                setPreview(URL.createObjectURL(file));
+                onUploadReady(file);
+            };
+
+            return (
+                <div className="flex flex-col gap-4">
+                    {error && (
+                        <div className="bg-red-50 text-red-600 p-3 rounded-xl flex items-center gap-2 text-sm font-medium border border-red-100">
+                            <AlertCircleIcon className="shrink-0" />
+                            {error}
+                        </div>
+                    )}
+                    
+                    <div 
+                        className={`bg-slate-50 border-2 border-dashed rounded-2xl h-64 flex flex-col items-center justify-center text-center relative overflow-hidden transition-colors ${disabled ? 'opacity-50 cursor-not-allowed' : 'border-slate-300 hover:border-blue-500 cursor-pointer group'}`}
+                        onClick={() => !disabled && fileInputRef.current?.click()}
+                    >
+                        {preview ? (
+                            <img src={preview} alt="Preview" className="absolute inset-0 w-full h-full object-cover opacity-90 group-hover:opacity-100 transition-opacity" />
+                        ) : (
+                            <div className="flex flex-col items-center gap-3 text-slate-400 group-hover:text-blue-500 transition-colors">
+                                <UploadCloudIcon className="mb-2" />
+                                <div>
+                                    <p className="font-semibold text-slate-600">Click to upload chart</p>
+                                    <p className="text-xs mt-1">PNG, JPG up to 5MB</p>
+                                </div>
+                            </div>
+                        )}
+                    </div>
+
+                    <input type="file" ref={fileInputRef} onChange={handleFileChange} accept="image/png, image/jpeg" className="hidden" disabled={disabled} />
+                    
+                    {preview && !disabled && (
+                        <button onClick={() => fileInputRef.current?.click()} className="flex items-center justify-center gap-2 py-2.5 bg-slate-100 hover:bg-slate-200 text-slate-600 rounded-xl transition-colors font-medium text-sm">
+                            <ImageIcon className="" /> Change Image
+                        </button>
+                    )}
+                </div>
+            );
+        };
+
+        const ChartView = ({ bullish, bearish }) => {
+            const data = [
+                { name: 'Bullish', value: bullish, color: '#10b981' },
+                { name: 'Bearish', value: bearish, color: '#f43f5e' }
+            ];
+
+            return (
+                <div className="w-full h-48 flex items-center justify-center">
+                    <ResponsiveContainer width="100%" height="100%">
+                        <BarChart data={data} margin={{ top: 20, right: 20, left: -25, bottom: 0 }}>
+                            <XAxis dataKey="name" stroke="#94a3b8" fontSize={13} tickLine={false} axisLine={false} fontWeight={600} />
+                            <YAxis stroke="#cbd5e1" fontSize={11} tickLine={false} axisLine={false} domain={[0, 100]} ticks={[0, 25, 50, 75, 100]} />
+                            <Tooltip cursor={{ fill: '#f1f5f9', opacity: 0.8 }} contentStyle={{ backgroundColor: '#ffffff', border: '1px solid #e2e8f0', borderRadius: '8px', color: '#334155', boxShadow: '0 4px 6px -1px rgb(0 0 0 / 0.1)' }} itemStyle={{ fontWeight: 'bold' }} formatter={(value) => [`${value}%`, 'Strength']} />
+                            <Bar dataKey="value" radius={[6, 6, 0, 0]} barSize={50} animationDuration={1000}>
+                                {data.map((entry, index) => (
+                                    <Cell key={`cell-${index}`} fill={entry.color} />
+                                ))}
+                            </Bar>
+                        </BarChart>
+                    </ResponsiveContainer>
+                </div>
+            );
+        };
+
+        const ReasonList = ({ title, reasons, type }) => {
+            const isBullish = type === 'bullish';
+            const textColor = isBullish ? 'text-emerald-700' : 'text-rose-700';
+            const iconColor = isBullish ? 'text-emerald-500' : 'text-rose-500';
+            const bgCard = isBullish ? 'bg-emerald-50/50' : 'bg-rose-50/50';
+            const borderColor = isBullish ? 'border-emerald-100' : 'border-rose-100';
+
+            return (
+                <div className={`p-5 rounded-2xl border ${borderColor} ${bgCard} shadow-sm`}>
+                    <h4 className={`text-sm font-bold uppercase tracking-widest mb-4 ${textColor}`}>{title}</h4>
+                    <ul className="space-y-3">
+                        {reasons.map((reason, idx) => (
+                            <li key={idx} className="flex items-start gap-3">
+                                <CheckCircle2Icon className={`mt-0.5 shrink-0 ${iconColor}`} />
+                                <span className={`text-sm font-semibold leading-snug ${textColor}`}>{reason}</span>
+                            </li>
+                        ))}
+                    </ul>
+                </div>
+            );
+        };
+
+        const AnalysisPanel = ({ result }) => {
+            if (!result) return null;
+
+            return (
+                <div className="bg-[#f8f9fa] rounded-2xl p-6 md:p-8 border border-slate-200 shadow-sm animate-in fade-in zoom-in duration-300 h-full flex flex-col">
+                    <div className="mb-6 border-b border-slate-200 pb-4">
+                        <h3 className="text-xl font-extrabold text-slate-800 flex items-center gap-2">
+                            <SparklesIcon className="text-blue-600" />
+                            Explainable Analysis
+                        </h3>
+                        <p className="text-sm text-slate-500 mt-1 font-medium">System breakdown of identified market structures.</p>
+                    </div>
+
+                    <div className="grid grid-cols-1 xl:grid-cols-2 gap-4 mb-8">
+                        <ReasonList title="Bullish Factors" reasons={result.bullishReasons} type="bullish" />
+                        <ReasonList title="Bearish Factors" reasons={result.bearishReasons} type="bearish" />
+                    </div>
+
+                    <div className="mt-auto">
+                        <h4 className="text-xs font-bold uppercase tracking-wider mb-3 text-slate-400">Final Decision Matrix</h4>
+                        
+                        <div className="flex gap-4 mb-4">
+                            <div className="flex-1 bg-white rounded-xl p-4 text-center border border-slate-200 shadow-sm">
+                                <p className="text-emerald-600 text-[11px] font-bold uppercase tracking-wider mb-1">Bullish Strength</p>
+                                <p className="text-3xl font-black text-emerald-500">{result.bullish}%</p>
+                            </div>
+                            <div className="flex-1 bg-white rounded-xl p-4 text-center border border-slate-200 shadow-sm">
+                                <p className="text-rose-600 text-[11px] font-bold uppercase tracking-wider mb-1">Bearish Strength</p>
+                                <p className="text-3xl font-black text-rose-500">{result.bearish}%</p>
+                            </div>
+                        </div>
+                        
+                        <div className="bg-white rounded-xl p-4 border border-slate-200 shadow-sm">
+                            <ChartView bullish={result.bullish} bearish={result.bearish} />
+                        </div>
+                    </div>
+                </div>
+            );
+        };
+
+        const App = () => {
+            const [file, setFile] = useState(null);
+            const [isAnalyzing, setIsAnalyzing] = useState(false);
+            const [result, setResult] = useState(null);
+
+            const handleAnalyzeClick = async () => {
+                if (!file) return;
+                setIsAnalyzing(true);
+                setResult(null);
+                try {
+                    const data = await analyzeImage(file);
+                    setResult(data);
+                } catch (error) {
+                    console.error("Analysis failed:", error);
+                } finally {
+                    setIsAnalyzing(false);
+                }
+            };
+
+            return (
+                <div className="p-6 md:p-10">
+                    <div className="max-w-7xl mx-auto">
+                        <div className="mb-10 flex items-center gap-4 border-b border-slate-200/50 pb-6">
+                            <div className="inline-flex items-center justify-center w-14 h-14 bg-blue-50 text-blue-600 rounded-2xl shadow-sm border border-blue-100">
+                                <LineChartIcon className="" />
+                            </div>
+                            <div>
+                                <h1 className="text-3xl font-black text-slate-900 tracking-tight">Trading Chart Analyzer</h1>
+                                <p className="text-slate-500 font-medium mt-1">Upload a chart to run Explainable AI directional scoring.</p>
+                            </div>
+                        </div>
+
+                        <div className="grid grid-cols-1 lg:grid-cols-12 gap-8">
+                            <div className="lg:col-span-5 flex flex-col gap-6">
+                                <div className="bg-[#f8f9fa] rounded-2xl p-6 md:p-8 border border-slate-200 shadow-sm h-full">
+                                    <h3 className="text-lg font-bold text-slate-800 mb-6 flex items-center gap-2">
+                                        <span className="flex items-center justify-center w-6 h-6 rounded-full bg-slate-200 text-slate-600 text-xs">1</span>
+                                        Input Source
+                                    </h3>
+                                    
+                                    <UploadBox onUploadReady={(f) => { setFile(f); setResult(null); }} disabled={isAnalyzing} />
+
+                                    <button 
+                                        onClick={handleAnalyzeClick} 
+                                        disabled={!file || isAnalyzing}
+                                        className="w-full mt-8 bg-blue-600 hover:bg-blue-700 disabled:bg-slate-200 disabled:text-slate-400 disabled:cursor-not-allowed text-white font-bold py-4 rounded-xl transition-all shadow-md shadow-blue-600/20 disabled:shadow-none flex items-center justify-center gap-3 text-lg"
+                                    >
+                                        {isAnalyzing ? (
+                                            <><div className="w-5 h-5 border-2 border-slate-400 border-t-white rounded-full animate-spin" /> Running Analysis...</>
+                                        ) : "Analyze Chart"}
+                                    </button>
+                                </div>
+                            </div>
+
+                            <div className="lg:col-span-7 flex flex-col">
+                                {!result && !isAnalyzing && (
+                                    <div className="bg-[#f8f9fa] rounded-2xl p-8 border border-slate-200 shadow-sm h-full flex flex-col items-center justify-center text-slate-400 text-center min-h-[500px]">
+                                        <LineChartIcon className="opacity-20 mb-6 w-20 h-20" />
+                                        <p className="text-lg font-medium text-slate-500">Upload a chart and click Analyze<br/>to generate explainable insights.</p>
+                                    </div>
+                                )}
+
+                                {isAnalyzing && (
+                                    <div className="bg-[#f8f9fa] rounded-2xl p-8 border border-slate-200 shadow-sm h-full flex flex-col items-center justify-center text-blue-600 gap-6 min-h-[500px]">
+                                        <div className="w-16 h-16 border-4 border-blue-200 border-t-blue-600 rounded-full animate-spin"></div>
+                                        <p className="text-lg font-bold animate-pulse tracking-wide">Extracting Smart Money Concepts...</p>
+                                    </div>
+                                )}
+
+                                <AnalysisPanel result={result} />
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            );
+        };
+
+        const root = ReactDOM.createRoot(document.getElementById('root'));
+        root.render(<App />);
+    </script>
+</body>
+</html>

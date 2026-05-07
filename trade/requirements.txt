@@ -1,0 +1,11 @@
+flask
+flask-cors
+pandas
+numpy
+opencv-python
+werkzeug
+scipy
+matplotlib
+pyyaml
+scikit-learn
+ultralytics

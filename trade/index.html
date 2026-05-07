@@ -1,0 +1,308 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>MMC Trading Assistant - Dashboard</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            padding: 20px;
+        }
+        
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+        }
+        
+        .header {
+            background: white;
+            border-radius: 20px;
+            padding: 30px;
+            margin-bottom: 30px;
+            box-shadow: 0 20px 60px rgba(0,0,0,0.3);
+            text-align: center;
+        }
+        
+        .header h1 {
+            color: #667eea;
+            font-size: 36px;
+            margin-bottom: 10px;
+        }
+        
+        .header p {
+            color: #666;
+            font-size: 14px;
+        }
+        
+        .status {
+            background: white;
+            border-radius: 20px;
+            padding: 20px;
+            margin-bottom: 30px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.2);
+        }
+        
+        .status-item {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 15px;
+            border-bottom: 1px solid #eee;
+        }
+        
+        .status-item:last-child {
+            border-bottom: none;
+        }
+        
+        .status-label {
+            font-weight: 600;
+            color: #333;
+        }
+        
+        .status-value {
+            padding: 5px 15px;
+            border-radius: 20px;
+            font-size: 12px;
+            font-weight: 600;
+        }
+        
+        .status-online {
+            background: #d4edda;
+            color: #155724;
+        }
+        
+        .status-offline {
+            background: #f8d7da;
+            color: #721c24;
+        }
+        
+        .cards {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+            gap: 20px;
+            margin-bottom: 30px;
+        }
+        
+        .card {
+            background: white;
+            border-radius: 20px;
+            padding: 30px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.2);
+            transition: transform 0.3s, box-shadow 0.3s;
+            cursor: pointer;
+        }
+        
+        .card:hover {
+            transform: translateY(-5px);
+            box-shadow: 0 15px 40px rgba(0,0,0,0.3);
+        }
+        
+        .card-icon {
+            font-size: 48px;
+            margin-bottom: 15px;
+        }
+        
+        .card h3 {
+            color: #333;
+            margin-bottom: 10px;
+            font-size: 20px;
+        }
+        
+        .card p {
+            color: #666;
+            font-size: 14px;
+            line-height: 1.6;
+        }
+        
+        .card-button {
+            display: inline-block;
+            margin-top: 15px;
+            padding: 10px 20px;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            text-decoration: none;
+            border-radius: 10px;
+            font-weight: 600;
+            font-size: 14px;
+            transition: opacity 0.3s;
+        }
+        
+        .card-button:hover {
+            opacity: 0.9;
+        }
+        
+        .footer {
+            text-align: center;
+            color: white;
+            margin-top: 30px;
+            font-size: 14px;
+        }
+        
+        .loading {
+            display: inline-block;
+            width: 12px;
+            height: 12px;
+            border: 2px solid #f3f3f3;
+            border-top: 2px solid #667eea;
+            border-radius: 50%;
+            animation: spin 1s linear infinite;
+        }
+        
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>🤖 MMC Trading Assistant</h1>
+            <p>Multi-timeframe Market Analysis & Smart Money Concepts</p>
+        </div>
+        
+        <div class="status">
+            <h2 style="margin-bottom: 15px; color: #333;">System Status</h2>
+            <div class="status-item">
+                <span class="status-label">Backend API</span>
+                <span class="status-value" id="backend-status">
+                    <span class="loading"></span> Checking...
+                </span>
+            </div>
+            <div class="status-item">
+                <span class="status-label">Chart Validation</span>
+                <span class="status-value" id="validation-status">
+                    <span class="loading"></span> Checking...
+                </span>
+            </div>
+            <div class="status-item">
+                <span class="status-label">Streaming Chat</span>
+                <span class="status-value" id="chat-status">
+                    <span class="loading"></span> Checking...
+                </span>
+            </div>
+        </div>
+        
+        <div class="cards">
+            <div class="card" onclick="window.location.href='test_streaming_chat.html'">
+                <div class="card-icon">💬</div>
+                <h3>AI Streaming Chat</h3>
+                <p>Real-time streaming chat with AI assistant. Ask about Smart Money Concepts, market structure, and trading strategies.</p>
+                <a href="test_streaming_chat.html" class="card-button">Open Chat →</a>
+            </div>
+            
+            <div class="card" onclick="window.location.href='simple_ui.html'">
+                <div class="card-icon">📊</div>
+                <h3>Chart Analysis</h3>
+                <p>Upload trading charts for multi-timeframe analysis. Automatic chart validation ensures only valid charts are processed.</p>
+                <a href="simple_ui.html" class="card-button">Analyze Charts →</a>
+            </div>
+            
+            <div class="card" onclick="testValidation()">
+                <div class="card-icon">✅</div>
+                <h3>Test Validation</h3>
+                <p>Test the chart validation system. Upload an image to see if it's detected as a valid trading chart.</p>
+                <a href="#" class="card-button" onclick="event.preventDefault(); testValidation();">Test Now →</a>
+            </div>
+        </div>
+        
+        <div class="footer">
+            <p>Backend running on <strong>http://localhost:5000</strong></p>
+            <p style="margin-top: 10px; opacity: 0.8;">MMC Quant Trading System v1.0</p>
+        </div>
+    </div>
+
+    <script>
+        // Check backend status
+        async function checkBackend() {
+            try {
+                const response = await fetch('http://localhost:5000/api/run_analysis', {
+                    method: 'POST'
+                });
+                
+                const statusEl = document.getElementById('backend-status');
+                if (response.ok || response.status === 500) {
+                    statusEl.className = 'status-value status-online';
+                    statusEl.textContent = '✓ Online';
+                } else {
+                    statusEl.className = 'status-value status-offline';
+                    statusEl.textContent = '✗ Offline';
+                }
+            } catch (error) {
+                const statusEl = document.getElementById('backend-status');
+                statusEl.className = 'status-value status-offline';
+                statusEl.textContent = '✗ Offline';
+            }
+        }
+        
+        // Check validation endpoint
+        async function checkValidation() {
+            try {
+                const response = await fetch('http://localhost:5000/api/validate-chart', {
+                    method: 'POST'
+                });
+                
+                const statusEl = document.getElementById('validation-status');
+                if (response.status === 400 || response.ok) {
+                    statusEl.className = 'status-value status-online';
+                    statusEl.textContent = '✓ Available';
+                } else {
+                    statusEl.className = 'status-value status-offline';
+                    statusEl.textContent = '✗ Unavailable';
+                }
+            } catch (error) {
+                const statusEl = document.getElementById('validation-status');
+                statusEl.className = 'status-value status-offline';
+                statusEl.textContent = '✗ Unavailable';
+            }
+        }
+        
+        // Check chat endpoint
+        async function checkChat() {
+            try {
+                const response = await fetch('http://localhost:5000/api/chat/stream', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify({ message: 'test' })
+                });
+                
+                const statusEl = document.getElementById('chat-status');
+                if (response.ok) {
+                    statusEl.className = 'status-value status-online';
+                    statusEl.textContent = '✓ Available';
+                } else {
+                    statusEl.className = 'status-value status-offline';
+                    statusEl.textContent = '✗ Unavailable';
+                }
+            } catch (error) {
+                const statusEl = document.getElementById('chat-status');
+                statusEl.className = 'status-value status-offline';
+                statusEl.textContent = '✗ Unavailable';
+            }
+        }
+        
+        // Test validation
+        function testValidation() {
+            alert('To test validation:\n\n1. Click "Analyze Charts" card\n2. Upload a trading chart image\n3. Watch the automatic validation\n\nValid charts will show green ✓\nInvalid images will show red ✗');
+        }
+        
+        // Run checks on load
+        window.addEventListener('load', () => {
+            checkBackend();
+            checkValidation();
+            checkChat();
+        });
+    </script>
+</body>
+</html>

@@ -1,0 +1,98 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  body {
+    @apply bg-zinc-50 text-slate-900 min-h-screen font-sans;
+    transition: background-color 0.3s ease;
+  }
+  
+  /* Dark mode support */
+  body.dark {
+    @apply bg-slate-900 text-white;
+  }
+}
+
+/* Animation controls */
+.animate-in {
+  animation-duration: 500ms;
+  animation-fill-mode: both;
+}
+
+.fade-in {
+  animation-name: fadeIn;
+}
+
+@keyframes fadeIn {
+  from { opacity: 0; transform: translateY(5px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+/* Disable animations when user preference is set */
+body.no-animations *,
+body.no-animations *::before,
+body.no-animations *::after {
+  animation-duration: 0.01ms !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 0.01ms !important;
+}
+
+/* Pro Trading Mode - Glowing Effects */
+body[data-ui-mode="pro"] .pro-glow {
+  box-shadow: 0 0 20px rgba(168, 85, 247, 0.4), 0 0 40px rgba(168, 85, 247, 0.2);
+  animation: pulseGlow 3s ease-in-out infinite;
+}
+
+body[data-ui-mode="pro"] .pro-border {
+  border-color: rgba(168, 85, 247, 0.5);
+  box-shadow: 0 0 15px rgba(168, 85, 247, 0.3);
+}
+
+body[data-ui-mode="pro"] .pro-text-glow {
+  text-shadow: 0 0 10px rgba(168, 85, 247, 0.6);
+}
+
+body[data-ui-mode="pro"] button:hover,
+body[data-ui-mode="pro"] .pro-hover:hover {
+  box-shadow: 0 0 25px rgba(168, 85, 247, 0.5);
+  transform: translateY(-2px);
+  transition: all 0.3s ease;
+}
+
+@keyframes pulseGlow {
+  0%, 100% {
+    box-shadow: 0 0 20px rgba(168, 85, 247, 0.4), 0 0 40px rgba(168, 85, 247, 0.2);
+  }
+  50% {
+    box-shadow: 0 0 30px rgba(168, 85, 247, 0.6), 0 0 60px rgba(168, 85, 247, 0.3);
+  }
+}
+
+/* Minimal Mode - Clean and Simple */
+body[data-ui-mode="minimal"] * {
+  box-shadow: none !important;
+  text-shadow: none !important;
+}
+
+body[data-ui-mode="minimal"] .pro-glow,
+body[data-ui-mode="minimal"] .pro-border,
+body[data-ui-mode="minimal"] .pro-text-glow {
+  box-shadow: none !important;
+  text-shadow: none !important;
+  animation: none !important;
+}
+
+/* Dark mode specific styles */
+.dark input,
+.dark select,
+.dark textarea {
+  color-scheme: dark;
+}
+
+/* Smooth transitions for theme switching */
+* {
+  transition-property: background-color, border-color, color;
+  transition-duration: 200ms;
+  transition-timing-function: ease-in-out;
+}

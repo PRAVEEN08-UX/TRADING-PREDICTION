@@ -1,0 +1,90 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+build/
+develop-eggs/
+dist/
+downloads/
+eggs/
+.eggs/
+lib/
+lib64/
+parts/
+sdist/
+var/
+wheels/
+*.egg-info/
+.installed.cfg
+*.egg
+MANIFEST
+
+# Virtual Environment
+venv/
+env/
+ENV/
+env.bak/
+venv.bak/
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+
+# OS
+.DS_Store
+.DS_Store?
+._*
+.Spotlight-V100
+.Trashes
+ehthumbs.db
+Thumbs.db
+
+# Node.js (for React app)
+trade/vite_react_app/node_modules/
+trade/vite_react_app/dist/
+trade/vite_react_app/.env
+trade/vite_react_app/.env.local
+trade/vite_react_app/.env.development.local
+trade/vite_react_app/.env.test.local
+trade/vite_react_app/.env.production.local
+trade/vite_react_app/npm-debug.log*
+trade/vite_react_app/yarn-debug.log*
+trade/vite_react_app/yarn-error.log*
+
+# Logs
+*.log
+logs/
+
+# Temporary files
+*.tmp
+*.temp
+temp/
+
+# API Keys (security)
+.env
+*.key
+secrets.json
+
+# Upload directories (may contain user data)
+trade/uploads/*.png
+trade/uploads/*.jpg
+trade/uploads/*.jpeg
+!trade/uploads/.gitkeep
+
+# Cache
+.cache/
+*.cache
+
+# Coverage reports
+htmlcov/
+.coverage
+.coverage.*
+coverage.xml
+*.cover
+.hypothesis/
+.pytest_cache/

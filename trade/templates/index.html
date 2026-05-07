@@ -1,0 +1,477 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>MMC Algorithmic Trading Dashboard</title>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+    <!-- Full-screen TradingView Background -->
+    <div class="tv-bg-container">
+        <div id="tv_bg_chart"></div>
+    </div>
+
+    <!-- Static Image Background Layer -->
+    <div class="static-bg-container">
+        <div class="static-bg-image"></div>
+        <div class="static-bg-overlay"></div>
+    </div>
+    
+    <div class="app-container">
+        <!-- Sidebar -->
+        <aside class="sidebar">
+            <div class="logo">
+                <div class="logo-icon"></div>
+                <h2>MMC Quant</h2>
+            </div>
+            <nav id="sidebar-nav">
+                <a href="#" class="nav-link active" data-page="dashboard"><span class="icon">📊</span> Dashboard</a>
+                <a href="#" class="nav-link" data-page="signals"><span class="icon">📈</span> Signals</a>
+                <a href="#" class="nav-link" data-page="ai-models"><span class="icon">🧠</span> AI Models</a>
+                <a href="#" class="nav-link" data-page="trade-history"><span class="icon">📒</span> Trade History</a>
+                <a href="#" class="nav-link" data-page="settings"><span class="icon">⚙️</span> Settings</a>
+            </nav>
+        </aside>
+
+        <!-- Main Content -->
+        <main class="main-content">
+            <!-- Dashboard Page -->
+            <section id="page-dashboard" class="page-content active">
+                <header>
+                    <div>
+                        <h1>Market Intel</h1>
+                        <p>High-Precision Multi-Timeframe Analysis</p>
+                    </div>
+                    <div style="display: flex; gap: 15px;">
+                        <button class="btn-primary" id="run-analysis-btn" disabled>
+                            <span class="btn-text">Run Logic Engine</span>
+                            <div class="spinner" id="btn-spinner"></div>
+                        </button>
+                    </div>
+                </header>
+
+                <!-- 6-Timeframe Upload Grid -->
+                <div class="upload-grid-container card animate-in stagger-1">
+                    <h3><span class="icon">📁</span> Data Pipeline</h3>
+                    <div class="upload-grid">
+                        <!-- Macro -->
+                        <div class="upload-slot">
+                            <div class="slot-header">
+                                <span class="slot-label">Macro Context</span>
+                                <span class="slot-tf">1W</span>
+                            </div>
+                            <label class="drop-zone" id="dz-1W">
+                                <span class="icon">⊞</span>
+                                <span class="text">Upload Weekly</span>
+                                <input type="file" class="tf-input" data-tf="1W" accept="image/*" hidden>
+                            </label>
+                        </div>
+                        <div class="upload-slot">
+                            <div class="slot-header">
+                                <span class="slot-label">Macro Context</span>
+                                <span class="slot-tf">1D</span>
+                            </div>
+                            <label class="drop-zone" id="dz-1D">
+                                <span class="icon">⊞</span>
+                                <span class="text">Upload Daily</span>
+                                <input type="file" class="tf-input" data-tf="1D" accept="image/*" hidden>
+                            </label>
+                        </div>
+                        <!-- Bias -->
+                        <div class="upload-slot">
+                            <div class="slot-header">
+                                <span class="slot-label">Market Bias</span>
+                                <span class="slot-tf">4H</span>
+                            </div>
+                            <label class="drop-zone" id="dz-4H">
+                                <span class="icon">⊞</span>
+                                <span class="text">Upload 4-Hour</span>
+                                <input type="file" class="tf-input" data-tf="4H" accept="image/*" hidden>
+                            </label>
+                        </div>
+                        <div class="upload-slot">
+                            <div class="slot-header">
+                                <span class="slot-label">Market Bias</span>
+                                <span class="slot-tf">1H</span>
+                            </div>
+                            <label class="drop-zone" id="dz-1H">
+                                <span class="icon">⊞</span>
+                                <span class="text">Upload 1-Hour</span>
+                                <input type="file" class="tf-input" data-tf="1H" accept="image/*" hidden>
+                            </label>
+                        </div>
+                        <!-- Entry -->
+                        <div class="upload-slot">
+                            <div class="slot-header">
+                                <span class="slot-label">Execution</span>
+                                <span class="slot-tf">15M</span>
+                            </div>
+                            <label class="drop-zone" id="dz-15M">
+                                <span class="icon">⊞</span>
+                                <span class="text">Upload 15-Min</span>
+                                <input type="file" class="tf-input" data-tf="15M" accept="image/*" hidden>
+                            </label>
+                        </div>
+                        <div class="upload-slot">
+                            <div class="slot-header">
+                                <span class="slot-label">Execution</span>
+                                <span class="slot-tf">1M</span>
+                            </div>
+                            <label class="drop-zone" id="dz-1M">
+                                <span class="icon">⊞</span>
+                                <span class="text">Upload 1-Min</span>
+                                <input type="file" class="tf-input" data-tf="1M" accept="image/*" hidden>
+                            </label>
+                        </div>
+                    </div>
+                </div>
+                <div id="validation-message" style="margin-top: 12px; font-size: 0.95rem; color: var(--text-muted);"></div>
+
+                <!-- AI Image Analysis Result -->
+                <div id="ai-vision-result" class="card" style="display: none; margin-bottom: 24px; border-left: 4px solid var(--primary);">
+                    <div style="display: flex; justify-content: space-between; align-items: flex-start;">
+                        <div>
+                            <h3 style="color: var(--text-main); margin-bottom: 8px;">
+                                <span class="icon">🤖</span> AI Chart Analysis Result
+                            </h3>
+                            <p id="vision-reasoning" style="color: var(--text-muted); line-height: 1.6; max-width: 800px; margin-bottom: 16px;">Analyzing image...</p>
+                            
+                            <!-- Rule by Rule Breakdown -->
+                            <div id="vision-rules-container" style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 20px;">
+                                <!-- Rules will be injected here -->
+                            </div>
+
+                            <div style="display: flex; gap: 20px; margin-top: 15px; border-top: 1px solid var(--border); padding-top: 15px;">
+                                <div><span style="color:var(--text-muted); font-size:0.85rem;">Overall Confidence:</span> <strong id="vision-conf" style="color: var(--primary); font-size: 1.2rem;">--</strong></div>
+                                <div><span style="color:var(--text-muted); font-size:0.85rem;">Risk/Reward:</span> <strong id="vision-rr" style="font-size: 1.2rem;">--</strong></div>
+                            </div>
+                        </div>
+                        <div id="vision-decision-badge" class="decision-badge" style="margin-left: 20px;">
+                            WAITING
+                        </div>
+                    </div>
+                </div>
+
+                <div class="dashboard-grid">
+                    <!-- Market Context Panel -->
+                    <div class="card context-card animate-in stagger-2">
+                        <h3>Market Context</h3>
+                        <div class="stat-grid">
+                            <div class="stat-item">
+                                <span class="label">HTF Bias</span>
+                                <span class="value highlight" id="val-htf">-</span>
+                            </div>
+                            <div class="stat-item">
+                                <span class="label">Context</span>
+                                <span class="value" id="val-ctx">-</span>
+                            </div>
+                            <div class="stat-item">
+                                <span class="label">Path Quality</span>
+                                <span class="value" id="val-path">-</span>
+                            </div>
+                            <div class="stat-item">
+                                <span class="label">Candles Analyzed</span>
+                                <span class="value" id="val-candles">-</span>
+                            </div>
+                            <div class="stat-item">
+                                <span class="label">FVGs Found</span>
+                                <span class="value" id="val-fvgs">-</span>
+                            </div>
+                            <div class="stat-item">
+                                <span class="label">Swings Found</span>
+                                <span class="value" id="val-swings">-</span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Backtest Results Panel -->
+                    <div class="card backtest-card animate-in stagger-3">
+                        <h3>Backtest Report</h3>
+                        <div class="metric-container">
+                            <div class="metric">
+                                <div class="metric-title">Win Rate</div>
+                                <div class="metric-value" id="val-winrate">0%</div>
+                            </div>
+                            <div class="metric">
+                                <div class="metric-title">Total PnL</div>
+                                <div class="metric-value positive" id="val-pnl">0.00</div>
+                            </div>
+                            <div class="metric">
+                                <div class="metric-title">Total Trades</div>
+                                <div class="metric-value" id="val-trades">0</div>
+                            </div>
+                        </div>
+                        <div class="progress-bar-container">
+                            <div class="progress-label">
+                                <span>Wins (<span id="val-wins">0</span>)</span>
+                                <span>Losses (<span id="val-losses">0</span>)</span>
+                            </div>
+                            <div class="progress-track">
+                                <div class="progress-fill win-fill" id="win-bar" style="width: 50%;"></div>
+                                <div class="progress-fill loss-fill" id="loss-bar" style="width: 50%;"></div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Signals List -->
+                    <div class="card signals-card animate-in stagger-4">
+                        <h3>Recent Trade Signals</h3>
+                        <div class="table-container">
+                            <table id="signals-table">
+                                <thead>
+                                    <tr>
+                                        <th>Direction</th>
+                                        <th>Strategy</th>
+                                        <th>Bar Index</th>
+                                        <th>R/R</th>
+                                        <th>AI Confidence</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="signals-body">
+                                    <tr>
+                                        <td colspan="5" class="empty-state">Run analysis to generate signals</td>
+                                    </tr>
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+
+                    <!-- Economic News Panel -->
+                    <div class="card news-card animate-in stagger-4">
+                        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 15px;">
+                            <h3>High-Impact News</h3>
+                            <a href="https://www.forexfactory.com/calendar" target="_blank" class="link-btn">
+                                <span class="icon">🔗</span> Forex Factory
+                            </a>
+                        </div>
+                        <div id="news-container">
+                            <div class="news-loading">Fetching calendar data...</div>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Signals Page -->
+            <section id="page-signals" class="page-content">
+                <header>
+                    <h1>Signals Archive</h1>
+                    <p>History of all generated trade signals</p>
+                </header>
+                <div class="card">
+                    <p class="empty-state">No archived signals found. Run the logic engine to generate new ones.</p>
+                </div>
+            </section>
+
+            <!-- AI Models (Chatbot) Page -->
+            <section id="page-ai-models" class="page-content">
+                <header>
+                    <h1>AI Trading Assistant</h1>
+                    <p>Ask anything about market structure, signals, or analysis</p>
+                </header>
+                
+                <div class="card chat-card animate-in">
+                    <!-- Chat Messages List -->
+                    <div id="chat-container" class="chat-messages">
+                        <div class="message ai-message">
+                            <div class="message-content">
+                                Hello! I'm your MMC Trading Assistant. How can I help you analyze the markets today?
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- ChatGPT-style Fixed Input Area -->
+                    <div class="chat-input-area">
+                        <div class="chat-chips-container">
+                            <button class="chip-btn" data-prompt="Analyze this chart">Analyze chart</button>
+                            <button class="chip-btn" data-prompt="What is the current bias?">Check bias</button>
+                            <button class="chip-btn" data-prompt="Explain FVG in this context">Explain FVG</button>
+                        </div>
+                        <div class="chat-input-box">
+                            <label class="chat-icon-btn" title="Upload chart">
+                                <span class="icon">📎</span>
+                                <input type="file" id="chat-file-input" accept="image/*" hidden>
+                            </label>
+                            <input type="text" id="chat-input" placeholder="Ask your AI assistant..." autocomplete="off">
+                            <button id="chat-send-btn" class="chat-send-icon-btn" title="Send message">
+                                <span class="icon">▲</span>
+                            </button>
+                        </div>
+                        <div class="chat-footer-note">AI can make mistakes. Check important info.</div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Settings Page -->
+            <section id="page-settings" class="page-content">
+                <header>
+                    <h1>General Settings</h1>
+                    <p>Dashboard and API configuration</p>
+                </header>
+                <div class="card" style="max-width: 600px;">
+                    <h3>API Keys</h3>
+                    <div style="display: flex; flex-direction: column; gap: 15px;">
+                        <div>
+                            <label style="display: block; margin-bottom: 5px; font-size: 0.8rem; color: var(--text-muted);">OpenAI API Key</label>
+                            <input type="password" value="sk-...................." style="width: 100%; background: rgba(0,0,0,0.05); border: 1px solid var(--border); padding: 10px; border-radius: 6px; color: var(--text-main);">
+                        </div>
+                        <button class="btn-primary" style="width: fit-content;">Save Changes</button>
+                    </div>
+                </div>
+            </section>
+            <!-- Trade History Page -->
+            <section id="page-trade-history" class="page-content">
+                <header>
+                    <div>
+                        <h1>Trade History</h1>
+                        <p>Log, track and analyse your performance</p>
+                    </div>
+                </header>
+
+                <!-- Summary Stats -->
+                <div class="th-summary-grid" style="display:grid;grid-template-columns:repeat(4,1fr);gap:16px;margin-bottom:28px;">
+                    <div class="card th-stat" style="text-align:center;padding:20px;">
+                        <div style="font-size:.8rem;color:var(--text-muted);text-transform:uppercase;letter-spacing:.5px;margin-bottom:6px;">Total Trades</div>
+                        <div id="th-total" style="font-size:2rem;font-weight:800;color:var(--primary);">0</div>
+                    </div>
+                    <div class="card th-stat" style="text-align:center;padding:20px;">
+                        <div style="font-size:.8rem;color:var(--text-muted);text-transform:uppercase;letter-spacing:.5px;margin-bottom:6px;">Win Rate</div>
+                        <div id="th-winrate" style="font-size:2rem;font-weight:800;color:var(--accent-green);">0%</div>
+                    </div>
+                    <div class="card th-stat" style="text-align:center;padding:20px;">
+                        <div style="font-size:.8rem;color:var(--text-muted);text-transform:uppercase;letter-spacing:.5px;margin-bottom:6px;">Total PnL</div>
+                        <div id="th-pnl" style="font-size:2rem;font-weight:800;">0.00R</div>
+                    </div>
+                    <div class="card th-stat" style="text-align:center;padding:20px;">
+                        <div style="font-size:.8rem;color:var(--text-muted);text-transform:uppercase;letter-spacing:.5px;margin-bottom:6px;">W / L</div>
+                        <div id="th-wl" style="font-size:2rem;font-weight:800;color:var(--text-main);">0 / 0</div>
+                    </div>
+                </div>
+
+                <!-- Add Trade Form -->
+                <div class="card" style="margin-bottom:24px;">
+                    <h3 style="margin-bottom:18px;">➕ Log New Trade</h3>
+                    <div id="th-form" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:14px;align-items:end;">
+                        <div>
+                            <label class="th-label">Direction</label>
+                            <select id="th-dir" class="th-input">
+                                <option value="Buy">Buy</option>
+                                <option value="Sell">Sell</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label class="th-label">Entry Price</label>
+                            <input type="number" id="th-entry" class="th-input" placeholder="e.g. 1.08500" step="0.00001">
+                        </div>
+                        <div>
+                            <label class="th-label">Exit Price</label>
+                            <input type="number" id="th-exit" class="th-input" placeholder="e.g. 1.09200" step="0.00001">
+                        </div>
+                        <div>
+                            <label class="th-label">Result</label>
+                            <select id="th-result" class="th-input">
+                                <option value="Win">Win</option>
+                                <option value="Loss">Loss</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label class="th-label">PnL (R or $)</label>
+                            <input type="number" id="th-pnl-input" class="th-input" placeholder="auto or manual" step="0.01">
+                        </div>
+                        <!-- Screenshot upload -->
+                        <div>
+                            <label class="th-label">Chart Screenshot</label>
+                            <label class="th-screenshot-label" id="th-screenshot-label">
+                                <span id="th-screenshot-icon">📷</span>
+                                <span id="th-screenshot-text">Upload Chart</span>
+                                <input type="file" id="th-screenshot-input" accept="image/*" hidden>
+                            </label>
+                        </div>
+                        <div>
+                            <button class="btn-primary" id="th-add-btn" style="width:100%;margin-top:4px;">Add Trade</button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Equity Curve Canvas -->
+                <div class="card" style="margin-bottom:24px;">
+                    <h3 style="margin-bottom:14px;">📈 Equity Curve</h3>
+                    <canvas id="th-equity-chart" height="120" style="width:100%;"></canvas>
+                </div>
+
+                <!-- Trade History Table -->
+                <div class="card">
+                    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:16px;">
+                        <h3>History</h3>
+                        <div style="display:flex;gap:10px;">
+                            <select id="th-filter" class="th-input" style="min-width:130px;">
+                                <option value="all">All Time</option>
+                                <option value="7">Last 7 Days</option>
+                                <option value="30">Last 30 Days</option>
+                            </select>
+                            <button class="btn-secondary" id="th-clear-btn" style="color:var(--accent-red);border-color:var(--accent-red);">Clear All</button>
+                        </div>
+                    </div>
+                    <div class="table-container">
+                        <table id="th-table">
+                            <thead>
+                                <tr>
+                                    <th>Date</th>
+                                    <th>Dir</th>
+                                    <th>Entry</th>
+                                    <th>Exit</th>
+                                    <th>Result</th>
+                                    <th>PnL</th>
+                                    <th>Chart</th>
+                                    <th>Del</th>
+                                </tr>
+                            </thead>
+                            <tbody id="th-tbody">
+                                <tr><td colspan="8" class="empty-state">No trades logged yet.</td></tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </section>
+
+        </main>
+    </div>
+    <!-- Lightbox Modal for Chart Screenshots -->
+    <div id="th-lightbox" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,0.85);z-index:9999;align-items:center;justify-content:center;">
+        <div style="position:relative;max-width:90vw;max-height:90vh;">
+            <button id="th-lightbox-close" style="position:absolute;top:-18px;right:-18px;background:var(--primary);color:white;border:none;border-radius:50%;width:36px;height:36px;font-size:1.2rem;cursor:pointer;z-index:10000;display:flex;align-items:center;justify-content:center;">&times;</button>
+            <img id="th-lightbox-img" src="" alt="Trade Screenshot" style="max-width:88vw;max-height:86vh;border-radius:12px;box-shadow:0 0 40px rgba(124,58,237,0.4);display:block;">
+        </div>
+    </div>
+
+    <script src="/static/script.js"></script>
+    
+    <!-- TradingView Widget Script -->
+    <script type="text/javascript" src="https://s3.tradingview.com/tv.js"></script>
+    <script type="text/javascript">
+      new TradingView.widget({
+        "autosize": true,
+        "symbol": "BINANCE:BTCUSDT",
+        "interval": "D",
+        "timezone": "Etc/UTC",
+        "theme": "dark",
+        "style": "1",
+        "locale": "en",
+        "enable_publishing": false,
+        "backgroundColor": "#000000",
+        "gridColor": "rgba(255, 255, 255, 0)",
+        "hide_top_toolbar": true,
+        "hide_legend": true,
+        "save_image": false,
+        "container_id": "tv_bg_chart",
+        "disabled_features": [
+            "header_widget",
+            "left_toolbar",
+            "control_bar",
+            "timeframes_toolbar"
+        ]
+      });
+    </script>
+</body>
+</html>
