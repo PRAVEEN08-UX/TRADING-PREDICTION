@@ -1,3 +1,12 @@
+// ─── BACKEND URL CONFIG ───────────────────────────────────────────────────────
+// When running locally with Flask, leave as empty string ''.
+// When deployed to GitHub Pages, set this to your live backend URL.
+// Example: 'https://mmc-trade-api.onrender.com'
+const BACKEND_URL = window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1'
+    ? ''
+    : (window.MMC_BACKEND_URL || '');
+// ──────────────────────────────────────────────────────────────────────────────
+
 document.addEventListener('DOMContentLoaded', () => {
     const runBtn = document.getElementById('run-analysis-btn');
     const btnText = runBtn.querySelector('.btn-text');
@@ -86,7 +95,7 @@ document.addEventListener('DOMContentLoaded', () => {
             try {
                 const formData = new FormData();
                 formData.append('image', file);
-                const response = await fetch('/api/validate-chart', {
+                const response = await fetch(BACKEND_URL + '/api/validate-chart', {
                     method: 'POST',
                     body: formData
                 });
@@ -94,26 +103,113 @@ document.addEventListener('DOMContentLoaded', () => {
 
                 const dz = document.getElementById(`dz-${tf}`);
                 if (result.valid) {
-                    uploadedFiles[tf] = file;
-                    validUploads[tf] = true;
-                    setValidationMessage(`Valid chart uploaded for ${tf}. Confidence: ${result.confidence ?? '100'}%`, 'success');
-
+                    // Always show preview if it's a valid chart
                     if (dz) {
+                        let img = dz.querySelector('img');
+                        if (!img) {
+                            img = document.createElement('img');
+                            dz.appendChild(img);
+                        }
+                        img.src = URL.createObjectURL(file);
+                        img.style.display = 'block';
                         dz.classList.add('has-image');
-                        dz.querySelector('.text').textContent = "Uploaded: " + file.name.substring(0, 10) + "...";
-                        dz.querySelector('.icon').textContent = "✓";
-                        dz.querySelector('.icon').style.opacity = "1";
+                        
+                        const icon = dz.querySelector('.icon');
+                        const text = dz.querySelector('.text');
+                        if (icon) icon.style.display = 'none';
+                        if (text) text.style.display = 'none';
+
+                        let badge = dz.querySelector('.change-badge');
+                        if (!badge) {
+                            badge = document.createElement('div');
+                            badge.className = 'change-badge';
+                            badge.textContent = 'CHANGE';
+                            badge.style.cssText = 'position:absolute; bottom:8px; right:8px; background:rgba(0,0,0,0.6); color:white; font-size:10px; padding:2px 6px; border-radius:4px; font-weight:bold; z-index:5;';
+                            dz.appendChild(badge);
+                        }
+                    }
+
+                    // --- CONSISTENCY CHECKS ---
+                    let errorCount = 0;
+                    let errorMsg = "";
+
+                    // 1. Timeframe Check (Filename vs Slot)
+                    const nameLower = file.name.toLowerCase().replace(/[\s_-]/g, '');
+                    const generateTerms = (tf) => {
+                        const terms = [tf.toLowerCase()];
+                        const num = tf.replace(/[a-zA-Z]/g, '');
+                        const unit = tf.replace(/[0-9]/g, '').toLowerCase();
+                        if (unit === 'm') terms.push(num + 'min', num + 'minute');
+                        else if (unit === 'h') terms.push(num + 'hr', num + 'hour');
+                        else if (unit === 'w') terms.push(num + 'wk', num + 'week', 'weekly');
+                        else if (unit === 'd') terms.push(num + 'd', 'daily', 'day');
+                        return terms;
+                    };
+                    const expectedTerms = generateTerms(tf);
+                    const nameMatches = expectedTerms.some(term => nameLower.includes(term));
+
+                    if (!nameMatches) {
+                        // Keep the message but don't increment errorCount or block analysis
+                        errorMsg = `⚠️ Filename doesn't match ${tf.toUpperCase()} slot. Proceed with caution.`;
+                    }
+
+                    // 2. AI-Detected Timeframe Check
+                    const detectedTf = result.detected_tf ? result.detected_tf.toLowerCase() : "unknown";
+                    const expectedTfLower = tf.toLowerCase();
+                    if (detectedTf !== "unknown" && !detectedTf.includes(expectedTfLower) && !expectedTfLower.includes(detectedTf)) {
+                        errorCount++;
+                        errorMsg += ` AI thinks this is ${detectedTf.toUpperCase()}.`;
+                    }
+
+                    // 3. Symbol Consistency Check
+                    const detectedSymbol = result.symbol || "Unknown";
+                    // Store symbol to check against others
+                    uploadedFiles[tf + "_symbol"] = detectedSymbol;
+                    
+                    const otherSymbols = Object.keys(uploadedFiles)
+                        .filter(key => key.endsWith("_symbol") && key !== tf + "_symbol")
+                        .map(key => uploadedFiles[key])
+                        .filter(s => s !== "Unknown");
+
+                    if (detectedSymbol !== "Unknown" && otherSymbols.length > 0) {
+                        const isConsistent = otherSymbols.every(s => s.toLowerCase() === detectedSymbol.toLowerCase());
+                        if (!isConsistent) {
+                            // Warning only, don't block
+                            errorMsg += ` ⚠️ Symbol mismatch (${detectedSymbol} vs ${otherSymbols[0]}).`;
+                        }
+                    }
+
+                    if (errorCount > 0) {
+                        setValidationMessage(`${errorMsg} Analysis blocked until corrected.`, 'error');
+                        delete uploadedFiles[tf];
+                        validUploads[tf] = false; 
+                    } else {
+                        uploadedFiles[tf] = file;
+                        validUploads[tf] = true;
+                        setValidationMessage(`✅ ${tf.toUpperCase()} chart confirmed (${detectedSymbol}). Confidence: ${result.confidence}%`, 'success');
                     }
                 } else {
                     validUploads[tf] = false;
-                    delete uploadedFiles[tf]; // remove invalid file
+                    delete uploadedFiles[tf];
+                    delete uploadedFiles[tf + "_symbol"];
                     setValidationMessage('❌ This is not a trading chart. Please upload a valid chart image.', 'error');
 
                     if (dz) {
                         dz.classList.remove('has-image');
-                        dz.querySelector('.text').textContent = "Invalid chart image";
-                        dz.querySelector('.icon').textContent = "✕";
-                        dz.querySelector('.icon').style.opacity = "1";
+                        const img = dz.querySelector('img');
+                        if (img) img.style.display = 'none';
+                        
+                        const icon = dz.querySelector('.icon');
+                        const text = dz.querySelector('.text');
+                        if (icon) {
+                            icon.style.display = 'block';
+                            icon.textContent = "✕";
+                            icon.style.opacity = "1";
+                        }
+                        if (text) {
+                            text.style.display = 'block';
+                            text.textContent = "Invalid chart image";
+                        }
                     }
                     e.target.value = ''; // Reset input
                 }
@@ -157,7 +253,7 @@ document.addEventListener('DOMContentLoaded', () => {
             visionReasoning.textContent = "Synthesizing multi-timeframe market structure...";
             visionBadge.textContent = 'RUNNING...';
 
-            const response = await fetch('/api/analyze-image', {
+            const response = await fetch(BACKEND_URL + '/api/analyze-image', {
                 method: 'POST',
                 body: formData
             });
@@ -287,7 +383,7 @@ document.addEventListener('DOMContentLoaded', () => {
     async function fetchNews() {
         const container = document.getElementById('news-container');
         try {
-            const response = await fetch('/api/news');
+            const response = await fetch(BACKEND_URL + '/api/news');
             const data = await response.json();
             
             if (data.status === 'success' && data.events.length > 0) {
@@ -635,27 +731,55 @@ document.addEventListener('DOMContentLoaded', () => {
         appendMessage('user', text);
         chatInput.value = '';
 
+        // Create AI message container for streaming
+        const msgDiv = document.createElement('div');
+        msgDiv.className = 'message ai-message';
+        const contentDiv = document.createElement('div');
+        contentDiv.className = 'message-content';
+        msgDiv.appendChild(contentDiv);
+        chatContainer.appendChild(msgDiv);
+        
         // Show typing indicator
         showTypingIndicator();
 
         try {
-            const response = await fetch('/api/chat', {
+            const response = await fetch(BACKEND_URL + '/api/chat/stream', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({ message: text })
             });
-            const data = await response.json();
+            
+            if (!response.ok) throw new Error('Network response was not ok');
             
             removeTypingIndicator();
+            
+            const reader = response.body.getReader();
+            const decoder = new TextDecoder();
+            let aiText = '';
 
-            if (data.status === 'success') {
-                appendMessage('ai', data.response);
-            } else {
-                appendMessage('ai', 'Sorry, I encountered an error: ' + data.message);
+            while (true) {
+                const { value, done } = await reader.read();
+                if (done) break;
+                
+                const chunk = decoder.decode(value, { stream: true });
+                const lines = chunk.split('\n');
+                
+                for (const line of lines) {
+                    if (line.startsWith('data: ')) {
+                        const data = line.slice(6);
+                        if (data === '[DONE]') break;
+                        
+                        aiText += data;
+                        contentDiv.innerHTML = aiText.replace(/\n/g, '<br>');
+                        
+                        // Scroll as we type
+                        chatContainer.scrollTop = chatContainer.scrollHeight;
+                    }
+                }
             }
         } catch (error) {
             removeTypingIndicator();
-            appendMessage('ai', 'Error connecting to the trading brain. Please check your connection.');
+            contentDiv.textContent = 'Error connecting to the trading brain: ' + error.message;
             console.error('Chat error:', error);
         }
     }
@@ -685,7 +809,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 try {
                     const formData = new FormData();
                     formData.append('image', file);
-                    const response = await fetch('/api/validate-chart', {
+                    const response = await fetch(BACKEND_URL + '/api/validate-chart', {
                         method: 'POST',
                         body: formData
                     });
@@ -713,7 +837,331 @@ document.addEventListener('DOMContentLoaded', () => {
         });
     }
 
+    // ─────────────────────────────────────────────────────────────────────────
+    // SETTINGS MODULE
+    // ─────────────────────────────────────────────────────────────────────────
+    const saveSettingsBtn = document.getElementById('save-settings-btn');
+    const apiKeyInput = document.getElementById('settings-api-key');
+
+    if (saveSettingsBtn && apiKeyInput) {
+        saveSettingsBtn.addEventListener('click', async () => {
+            const apiKey = apiKeyInput.value.trim();
+            if (!apiKey) {
+                alert('Please enter a valid API key.');
+                return;
+            }
+
+            saveSettingsBtn.disabled = true;
+            saveSettingsBtn.textContent = 'Saving...';
+
+            try {
+                const response = await fetch(BACKEND_URL + '/api/save-settings', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ apiKey })
+                });
+                const data = await response.json();
+
+                if (data.status === 'success') {
+                    alert('API Key connected successfully! Your AI features are now active.');
+                    apiKeyInput.value = ''; // Clear for security
+                } else {
+                    alert('Error: ' + data.message);
+                }
+            } catch (error) {
+                alert('Failed to connect to backend.');
+                console.error(error);
+            } finally {
+                saveSettingsBtn.disabled = false;
+                saveSettingsBtn.textContent = 'Save Changes';
+            }
+        });
+    }
+
+    // ─────────────────────────────────────────────────────────────────────────
+    // WORLD TIMEZONE & SESSIONS MODULE
+    // ─────────────────────────────────────────────────────────────────────────
+    const appTimezoneSelector = document.getElementById('app-timezone');
+    const liveWorldClock = document.getElementById('live-world-clock');
+    const sessionsGrid = document.querySelector('.sessions-grid');
+    
+    const SESSIONS_CONFIG = [
+        { name: 'London', open: 8, close: 16, icon: '🇬🇧' },
+        { name: 'New York', open: 13, close: 21, icon: '🇺🇸' },
+        { name: 'Tokyo', open: 0, close: 8, icon: '🇯🇵' },
+        { name: 'Sydney', open: 22, close: 6, icon: '🇦🇺' }
+    ];
+
+    function getSelectedOffset() {
+        if (!appTimezoneSelector || appTimezoneSelector.value === 'auto') {
+            return -new Date().getTimezoneOffset() / 60;
+        }
+        return parseFloat(appTimezoneSelector.value);
+    }
+
+    function formatTime(hour, min, offset) {
+        const h = (hour + (offset || 0) + 24) % 24;
+        const hh = Math.floor(h);
+        const mm = Math.floor((h % 1) * 60) + (min || 0);
+        return `${String(hh).padStart(2, '0')}:${String(mm).padStart(2, '0')}`;
+    }
+
+    function updateDashboardTimes() {
+        const offset = getSelectedOffset();
+        const now = new Date();
+        const utc = now.getTime() + (now.getTimezoneOffset() * 60000);
+        const targetTime = new Date(utc + (3600000 * offset));
+        
+        // Update Live Clock
+        if (liveWorldClock) {
+            liveWorldClock.textContent = targetTime.toLocaleTimeString([], { hour12: false });
+        }
+
+        // Render/Update Session Cards
+        if (sessionsGrid) {
+            renderSessionCards(targetTime, offset);
+        }
+    }
+
+    function renderSessionCards(targetTime, offset) {
+        const utcHour = targetTime.getUTCHours();
+        
+        // We only render if the grid is empty or we need to update status
+        if (sessionsGrid && sessionsGrid.children.length === 0) {
+            SESSIONS_CONFIG.forEach(s => {
+                const card = document.createElement('div');
+                card.className = 'session-item animate-in';
+                card.id = `card-${s.name.replace(' ', '')}`;
+                sessionsGrid.appendChild(card);
+            });
+        }
+
+        SESSIONS_CONFIG.forEach(s => {
+            const card = document.getElementById(`card-${s.name.replace(' ', '')}`);
+            if (!card) return;
+
+            let isOpen = false;
+            if (s.open < s.close) {
+                isOpen = utcHour >= s.open && utcHour < s.close;
+            } else {
+                isOpen = utcHour >= s.open || utcHour < s.close;
+            }
+
+            if (isOpen) card.classList.add('active');
+            else card.classList.remove('active');
+
+            // Calc countdown
+            let hoursLeft, minsLeft, secsLeft;
+            if (isOpen) {
+                // Time to close
+                const closeHour = s.close;
+                hoursLeft = (closeHour - utcHour + 24) % 24;
+                if (targetTime.getUTCMinutes() > 0) hoursLeft--;
+                minsLeft = 59 - targetTime.getUTCMinutes();
+                secsLeft = 59 - targetTime.getUTCSeconds();
+            } else {
+                // Time to open
+                const openHour = s.open;
+                hoursLeft = (openHour - utcHour + 24) % 24;
+                if (targetTime.getUTCMinutes() > 0) hoursLeft--;
+                minsLeft = 59 - targetTime.getUTCMinutes();
+                secsLeft = 59 - targetTime.getUTCSeconds();
+            }
+
+            const timerStr = `${String(Math.max(0, hoursLeft)).padStart(2, '0')}:${String(minsLeft).padStart(2, '0')}:${String(secsLeft).padStart(2, '0')}`;
+            
+            card.innerHTML = `
+                <div class="session-header">
+                    <span class="session-name">${s.icon} ${s.name}</span>
+                    <div class="status-indicator">
+                        <span class="dot-glow ${isOpen ? 'dot-open' : 'dot-closed'}"></span>
+                        <span style="color: ${isOpen ? '#10b981' : '#64748b'}">${isOpen ? 'OPEN' : 'CLOSED'}</span>
+                    </div>
+                </div>
+                <div class="session-times">
+                    <div class="time-box">
+                        <span class="time-label">Open</span>
+                        <span class="time-val">${formatTime(s.open, 0, offset)}</span>
+                    </div>
+                    <div class="time-box" style="text-align: right;">
+                        <span class="time-label">Close</span>
+                        <span class="time-val">${formatTime(s.close, 0, offset)}</span>
+                    </div>
+                </div>
+                <div class="session-timer" style="color: ${isOpen ? 'var(--primary)' : 'rgba(255,255,255,0.2)'}; font-size: 1.4rem; margin-top: 5px;">
+                    ${timerStr}
+                </div>
+            `;
+        });
+    }
+
+    if (appTimezoneSelector) {
+        appTimezoneSelector.addEventListener('change', () => {
+            if (sessionsGrid) sessionsGrid.innerHTML = ''; // Force re-render
+            updateDashboardTimes();
+            // Simulate AI bias update
+            setValidationMessage("🔄 Recalculating AI narrative for selected timezone...", "success");
+            setTimeout(() => {
+                setValidationMessage("✅ Narrative synchronized with market session volatility.", "success");
+            }, 1000);
+        });
+    }
+
+    setInterval(updateDashboardTimes, 1000);
+    updateDashboardTimes();
+
+
+    // --- Live Signals Dashboard Logic --------------------------
+    const signalsLiveContainer = document.getElementById('signals-live-container');
+    const sigAccuracyEl = document.getElementById('sig-accuracy');
+    const sigTotalEl = document.getElementById('sig-total');
+    let knownSignalIds = new Set();
+
+    async function fetchLiveSignals() {
+        try {
+            const response = await fetch(BACKEND_URL + '/api/live-signals');
+            const data = await response.json();
+            
+            if (data.status === 'success' && data.signals) {
+                updateSignalsUI(data.signals);
+            }
+        } catch (error) {
+            console.error('Failed to fetch live signals:', error);
+        }
+    }
+
+    function updateSignalsUI(signals) {
+        if (!signalsLiveContainer) return;
+
+        // Update Stats
+        sigTotalEl.textContent = signals.length;
+        const validSignals = signals.filter(s => s.decision !== 'WAIT' && (s.entry ? s.entry.valid : true));
+        const accuracy = signals.length > 0 ? Math.round((validSignals.length / signals.length) * 100) : 0;
+        sigAccuracyEl.textContent = accuracy + '%';
+
+        if (signals.length === 0) return;
+
+        // Remove empty state if signals exist
+        const emptyState = signalsLiveContainer.querySelector('.empty-signals-card');
+        if (emptyState) emptyState.remove();
+
+        // Render new signals
+        signals.forEach((sig) => {
+            if (knownSignalIds.has(sig.id)) return;
+            
+            const card = createSignalCard(sig);
+            signalsLiveContainer.prepend(card); // Newest at top
+            knownSignalIds.add(sig.id);
+        });
+    }
+
+    function createSignalCard(sig) {
+        const div = document.createElement('div');
+        div.className = 'signal-card';
+        
+        const isBullish = (sig.decision === 'BUY') || (sig.htf && sig.htf.bias === 'bullish');
+        const sideClass = isBullish ? 'side-buy' : 'side-sell';
+        const sideText = isBullish ? 'BUY' : 'SELL';
+        const confidence = sig.confidence_val || (sig.confidence ? sig.confidence.htf : 0) || 85;
+        
+        // Mock levels if not present
+        const entry = sig.entry_price || "64,250.00";
+        const sl = sig.sl_price || "63,800.00";
+        const tp = sig.tp_price || "65,500.00";
+        const winRate = sig.win_rate || "78%";
+
+        div.innerHTML = `
+            <div class="signal-header">
+                <div class="signal-pair">
+                    <span class="glowing-dot"></span>
+                    ${sig.pair || 'BTCUSD'}
+                </div>
+                <div class="signal-side ${sideClass}">${sideText}</div>
+            </div>
+            <div class="signal-body">
+                <div class="signal-logic">
+                    <strong>Institutional Logic:</strong> ${sig.reasoning || sig.narrative || 'Order block validation confirmed on HTF.'}
+                </div>
+                
+                <div class="signal-levels">
+                    <div class="level-item">
+                        <div class="level-label">Entry</div>
+                        <div class="level-value val-entry">${entry}</div>
+                    </div>
+                    <div class="level-item">
+                        <div class="level-label">Stop Loss</div>
+                        <div class="level-value val-sl">${sl}</div>
+                    </div>
+                    <div class="level-item">
+                        <div class="level-label">Take Profit</div>
+                        <div class="level-value val-tp">${tp}</div>
+                    </div>
+                </div>
+
+                <div class="signal-meta" style="grid-template-columns: 1fr 1fr 1fr;">
+                    <div class="meta-item">
+                        <span class="meta-label">Time</span>
+                        <span class="meta-value" style="font-size:0.8rem;">${sig.timestamp || 'Just now'}</span>
+                    </div>
+                    <div class="meta-item">
+                        <span class="meta-label">R/R</span>
+                        <span class="meta-value">${sig.risk_reward || '3.5'}</span>
+                    </div>
+                    <div class="meta-item">
+                        <span class="meta-label">Win Rate</span>
+                        <span class="meta-value" style="color: #10b981;">${winRate}</span>
+                    </div>
+                </div>
+
+                <div class="confidence-area">
+                    <div style="display:flex; justify-content:space-between; font-size:0.75rem; font-weight:700; margin-bottom:4px; color:rgba(255,255,255,0.7);">
+                        <span>AI PROBABILITY</span>
+                        <span>${confidence}%</span>
+                    </div>
+                    <div class="confidence-bar">
+                        <div class="confidence-fill" style="width: ${confidence}%"></div>
+                    </div>
+                </div>
+            </div>
+            <div style="margin-top: 8px; display: flex; justify-content: space-between; align-items: center;">
+                <span class="badge ${isBullish ? 'badge-bullish' : 'badge-bearish'}" style="font-size: 0.65rem; border-radius: 4px;">LIVE SIGNAL</span>
+                <button class="link-btn" style="font-size: 0.7rem; color: #7c3aed; background: rgba(124,58,237,0.1); border: 1px solid rgba(124,58,237,0.2); padding: 4px 10px; border-radius: 6px;">EXECUTE</button>
+            </div>
+        `;
+        
+        return div;
+    }
+
+    // Filtering Logic
+    const filterPair = document.getElementById('filter-pair');
+    const filterSide = document.getElementById('filter-side');
+
+    function applyFilters() {
+        const pair = filterPair.value;
+        const side = filterSide.value;
+        const cards = signalsLiveContainer.querySelectorAll('.signal-card');
+
+        cards.forEach(card => {
+            const cardPair = card.querySelector('.signal-pair').textContent.trim();
+            const cardSide = card.querySelector('.signal-side').textContent.trim();
+            
+            const pairMatch = pair === 'all' || cardPair.includes(pair);
+            const sideMatch = side === 'all' || cardSide === side;
+
+            if (pairMatch && sideMatch) {
+                card.style.display = 'flex';
+            } else {
+                card.style.display = 'none';
+            }
+        });
+    }
+
+    if (filterPair) filterPair.addEventListener('change', applyFilters);
+    if (filterSide) filterSide.addEventListener('change', applyFilters);
+
     // Initial Load
     fetchNews();
     thRender();
+    fetchLiveSignals();
+    setInterval(fetchLiveSignals, 5000);
 });

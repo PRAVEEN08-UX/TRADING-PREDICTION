@@ -26,14 +26,20 @@ const Dashboard = () => {
     setImages(prev => ({ ...prev, [tf]: file }));
   };
 
+  // ─── BACKEND URL CONFIG ───────────────────────────────────────────────────────
+  const BACKEND_URL = window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1'
+      ? ''
+      : (window.MMC_BACKEND_URL || 'https://mmc-trade-api.onrender.com'); // Put your Render URL here
+  // ──────────────────────────────────────────────────────────────────────────────
+
   useEffect(() => {
     const checkBackend = async () => {
       try {
-        const response = await fetch('/api/status');
+        const response = await fetch(BACKEND_URL + '/api/status');
         const data = await response.json();
         if (response.ok && data.status === 'ok') {
           setBackendOnline(true);
-          setBackendMessage('Backend connected to http://localhost:5000');
+          setBackendMessage(`Backend connected to ${BACKEND_URL || 'localhost'}`);
         } else {
           setBackendOnline(false);
           setBackendMessage(data.message || 'Backend is reachable but returned an error.');
@@ -41,7 +47,7 @@ const Dashboard = () => {
       } catch (error) {
         console.error('Backend status check failed:', error);
         setBackendOnline(false);
-        setBackendMessage('Backend unreachable. Start the server at http://localhost:5000');
+        setBackendMessage(`Backend unreachable. Ensure server is running at ${BACKEND_URL || 'localhost:5000'}`);
       }
     };
 
@@ -53,7 +59,7 @@ const Dashboard = () => {
     setIsScanning(true);
     setScanResult(null);
     try {
-      const response = await fetch('/api/run_analysis', { method: 'POST' });
+      const response = await fetch(BACKEND_URL + '/api/run_analysis', { method: 'POST' });
       const data = await response.json();
       if (data.status === 'success') {
         setScanResult(data);
@@ -62,9 +68,9 @@ const Dashboard = () => {
       }
     } catch (error) {
       console.error('Scan failed:', error);
-      setPageError('Failed to connect to backend for live scan. Start backend at http://localhost:5000');
+      setPageError(`Failed to connect to backend for live scan. Ensure server is running at ${BACKEND_URL || 'localhost:5000'}`);
       setBackendOnline(false);
-      setBackendMessage('Backend unreachable. Start the server at http://localhost:5000');
+      setBackendMessage(`Backend unreachable. Ensure server is running at ${BACKEND_URL || 'localhost:5000'}`);
     } finally {
       setIsScanning(false);
     }
@@ -90,9 +96,9 @@ const Dashboard = () => {
       }
     } catch (error) {
       console.error('Analysis failed:', error);
-      setPageError('Failed to analyze images. Please check backend connection at http://localhost:5000');
+      setPageError(`Failed to analyze images. Please check backend connection at ${BACKEND_URL || 'localhost:5000'}`);
       setBackendOnline(false);
-      setBackendMessage('Backend unreachable. Start the server at http://localhost:5000');
+      setBackendMessage(`Backend unreachable. Ensure server is running at ${BACKEND_URL || 'localhost:5000'}`);
     } finally {
       setIsAnalyzing(false);
     }
@@ -116,7 +122,7 @@ const Dashboard = () => {
       {backendOnline === false && (
         <div className="mb-6 rounded-2xl border border-red-400 bg-red-500/10 px-5 py-4 text-sm text-red-700">
           <strong>Backend connection failed:</strong> {backendMessage}
-          <div className="mt-1 text-xs text-red-600">Ensure the backend server is running and accessible at <code>http://localhost:5000</code>.</div>
+          <div className="mt-1 text-xs text-red-600">Ensure the backend server is running and accessible at <code>{BACKEND_URL || 'http://localhost:5000'}</code>.</div>
         </div>
       )}
       {backendOnline === true && (

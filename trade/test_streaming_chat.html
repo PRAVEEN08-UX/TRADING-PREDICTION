@@ -224,6 +224,14 @@
     </div>
 
     <script>
+        // ─── BACKEND URL CONFIG ───────────────────────────────────────────────────────
+        // When running locally with Flask, leave as empty string ''.
+        // When deployed to GitHub Pages, set this to your live backend URL.
+        const BACKEND_URL = window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1'
+            ? 'http://localhost:5000'
+            : (window.MMC_BACKEND_URL || 'https://mmc-trade-api.onrender.com'); // Put your Render URL here
+        // ──────────────────────────────────────────────────────────────────────────────
+
         const messagesDiv = document.getElementById('messages');
         const messageInput = document.getElementById('messageInput');
         const sendButton = document.getElementById('sendButton');
@@ -293,7 +301,7 @@
             const typingIndicator = showTypingIndicator();
 
             try {
-                const response = await fetch('http://localhost:5000/api/chat/stream', {
+                const response = await fetch(BACKEND_URL + '/api/chat/stream', {
                     method: 'POST',
                     headers: {
                         'Content-Type': 'application/json',

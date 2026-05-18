@@ -9,3 +9,8 @@ matplotlib
 pyyaml
 scikit-learn
 ultralytics
+requests
+Pillow
+python-dotenv
+openai
+gunicorn

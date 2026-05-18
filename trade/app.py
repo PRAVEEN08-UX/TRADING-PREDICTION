@@ -7,6 +7,11 @@ import random
 import time
 import hashlib
 import os
+import logging
+
+# Configure logging
+logging.basicConfig(level=logging.INFO)
+logger = logging.getLogger(__name__)
 
 # Import our trading system modules
 from data_loader import DataLoader
@@ -20,11 +25,13 @@ import main as trading_main
 
 # Import new CV services
 from services.image_processor import ImageProcessor
-from services.candle_detector import CandleDetector
 from services.ohlc_builder import OHLCBuilder
 from services.news_service import NewsService
-from services.chart_validator import ChartValidator
 from chat_service import ChatService
+from dotenv import load_dotenv, set_key
+
+# Load environment variables from .env file
+load_dotenv()
 
 app = Flask(__name__)
 CORS(app) # Enable CORS for all routes
@@ -37,9 +44,20 @@ DATA_FILE = "trade_data.csv"
 if not os.path.exists(DATA_FILE):
     trading_main.generate_mock_data(DATA_FILE, 2000)
 
+# Global Signal History (Memory-based for now)
+signals_history = []
+
 @app.route('/')
 def index():
     return render_template('index.html')
+
+@app.route('/api/live-signals', methods=['GET'])
+def get_live_signals():
+    """Returns the history of generated signals."""
+    return jsonify({
+        "status": "success",
+        "signals": signals_history[-20:] # Return last 20 signals
+    })
 
 @app.route('/api/run_analysis', methods=['POST'])
 def run_analysis():
@@ -163,6 +181,7 @@ def analyze_image_v2():
              return jsonify({"status": "error", "message": "Could not determine HTF/LTF from uploads."})
 
         # Validate each uploaded chart image before processing
+        from services.chart_validator import ChartValidator
         validator = ChartValidator()
         saved_paths = [path for path in list(files.values()) + list(pipeline_files.values()) if path]
         for field_name, filepath in pipeline_files.items():
@@ -192,32 +211,37 @@ def analyze_image_v2():
 
         # CV Pipeline Helper
         processor = ImageProcessor()
+        from services.candle_detector import CandleDetector
         detector = CandleDetector() # Add model path if available
         builder = OHLCBuilder()
 
         def get_ohlc_df(img_path):
-            # Step 1-3: Robust Processing
-            img, is_dark, process_conf = processor.process(img_path)
-            
-            # Step 4-6: Candle Isolation & Fallback
-            detect_res = detector.detect(img)
-            
-            if detect_res["status"] == "uncertain":
-                return None, None, detect_res["message"], detect_res["confidence"]
-            
-            detections = detect_res["detections"]
-            ohlc = builder.build(detections)
-            df = builder.to_dataframe(ohlc)
-            df['timestamp'] = pd.date_range(start='2024-01-01', periods=len(df), freq='h')
-            
-            # Compute indicators
-            loader = DataLoader("dummy.csv")
-            loader.df = df
-            df_with_ind = loader.compute_all_indicators()
-            
-            # Combine confidence scores
-            total_conf = (process_conf + detect_res["confidence"]) / 2
-            return df_with_ind, detections, "success", total_conf
+            try:
+                # Step 1-3: Robust Processing
+                img, is_dark, process_conf = processor.process(img_path)
+                
+                # Step 4-6: Candle Isolation & Fallback
+                detect_res = detector.detect(img)
+                
+                if detect_res["status"] == "uncertain":
+                    return None, None, detect_res["message"], detect_res["confidence"]
+                
+                detections = detect_res["detections"]
+                ohlc = builder.build(detections)
+                df = builder.to_dataframe(ohlc)
+                df['timestamp'] = pd.date_range(start='2024-01-01', periods=len(df), freq='h')
+                
+                # Compute indicators
+                loader = DataLoader("dummy.csv")
+                loader.df = df
+                df_with_ind = loader.compute_all_indicators()
+                
+                # Combine confidence scores
+                total_conf = (process_conf + detect_res["confidence"]) / 2
+                return df_with_ind, detections, "success", total_conf
+            except Exception as e:
+                logger.error(f"Processing error: {str(e)}")
+                return None, None, str(e), 0
 
         # 2. Process each image (Step 7: Independent Processing)
         htf_df, htf_det, htf_status, htf_conf = get_ohlc_df(files['htf_image'])
@@ -288,12 +312,16 @@ def analyze_image_v2():
             entry_reasons = ["Entry analysis suppressed: Low confidence score."]
 
         # 4. Format Output (Step 8: User Feedback)
-        return jsonify({
-            "status": "success",
+        detected_pair = validation.get("symbol", "BTCUSD") if 'validation' in locals() else "BTCUSD"
+        
+        result_data = {
+            "id": int(time.time() * 1000),
+            "timestamp": time.strftime('%H:%M:%S'),
+            "pair": detected_pair,
             "confidence": {
                 "htf": htf_conf,
                 "ltf": ltf_conf,
-                "entry": entry_conf
+                "entry": htf_conf # fallback
             },
             "htf": {
                 "bias": htf_bias_val,
@@ -320,6 +348,14 @@ def analyze_image_v2():
                 "ltf_candles": ltf_det,
                 "entry_candles": entry_det
             }
+        }
+        
+        # Append to history
+        signals_history.append(result_data)
+        
+        return jsonify({
+            "status": "success",
+            **result_data
         })
 
     except Exception as e:
@@ -353,6 +389,7 @@ def validate_chart():
         file.save(filepath)
         
         # Validate the image
+        from services.chart_validator import ChartValidator
         validator = ChartValidator()
         result = validator.validate(filepath)
         
@@ -366,13 +403,17 @@ def validate_chart():
             return jsonify({
                 "valid": True,
                 "confidence": result.get("confidence", 100),
-                "detected_features": result.get("detected_features", [])
+                "detected_features": result.get("detected_features", []),
+                "symbol": result.get("symbol", "Unknown"),
+                "detected_tf": result.get("timeframe", "Unknown")
             })
         else:
             return jsonify({
                 "valid": False,
                 "confidence": result.get("confidence", 0),
-                "message": "This image is not a trading chart"
+                "message": result.get("message", "This image is not a trading chart"),
+                "symbol": result.get("symbol", "Unknown"),
+                "detected_tf": result.get("timeframe", "Unknown")
             })
         
     except Exception as e:
@@ -451,15 +492,24 @@ def analyze_chart():
         reason = "Setup confirmed. Price tapped a Premium Bearish FVG after sweeping buy-side liquidity. LTF structure shift observed."
         
     rr = round(rng.uniform(1.5, 4.0), 2) if decision != "WAIT" else 0.0
-        
-    return jsonify({
-        "status": "success",
+    
+    result_data = {
+        "id": int(time.time() * 1000),
+        "timestamp": time.strftime('%H:%M:%S'),
+        "pair": "BTCUSD", # Defaulting
         "decision": decision,
         "reasoning": reason,
-        "confidence": avg_score,
+        "confidence_val": avg_score,
         "risk_reward": rr,
         "rules": rules,
         "image_name": filename
+    }
+    
+    signals_history.append(result_data)
+        
+    return jsonify({
+        "status": "success",
+        **result_data
     })
 
 @app.route('/api/chat', methods=['POST'])
@@ -470,7 +520,7 @@ def chat():
         
         # In a real scenario, we'd get the key from settings or env
         # For this task, we'll try to use the environment variable
-        api_key = os.getenv("OPENAI_API_KEY")
+        api_key = os.getenv("OPENAI_API_KEY") or os.getenv("GROQ_API_KEY")
         
         if not api_key:
             # Fallback mock response if no API key is found to avoid breaking the UI flow
@@ -499,7 +549,7 @@ def chat_stream():
         if not user_message:
             return jsonify({"status": "error", "message": "No message provided"}), 400
         
-        api_key = os.getenv("OPENAI_API_KEY")
+        api_key = os.getenv("OPENAI_API_KEY") or os.getenv("GROQ_API_KEY")
         
         def generate():
             try:
@@ -544,5 +594,20 @@ def chat_stream():
 def status():
     return jsonify({"status": "ok", "message": "Backend connected"})
 
+@app.route('/api/save-settings', methods=['POST'])
+def save_settings():
+    try:
+        data = request.json
+        api_key = data.get('apiKey')
+        if api_key:
+            # Save to .env file in the current directory
+            set_key(".env", "OPENAI_API_KEY", api_key)
+            # Also update current environment
+            os.environ["OPENAI_API_KEY"] = api_key
+            return jsonify({"status": "success", "message": "API Key saved successfully"})
+        return jsonify({"status": "error", "message": "No API key provided"}), 400
+    except Exception as e:
+        return jsonify({"status": "error", "message": str(e)}), 500
+
 if __name__ == '__main__':
-    app.run(debug=True, port=5000)
+    app.run(debug=True, host='0.0.0.0', port=5000)

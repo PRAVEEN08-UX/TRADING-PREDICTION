@@ -3,7 +3,7 @@ import cv2
 import numpy as np
 try:
     from ultralytics import YOLO
-except Exception:
+except:
     YOLO = None
 
 class CandleDetector:

@@ -22,7 +22,7 @@ class ChartValidator:
     """
     
     def __init__(self, api_key: str = None):
-        self.api_key = api_key or os.getenv("OPENAI_API_KEY")
+        self.api_key = api_key or os.getenv("OPENAI_API_KEY") or os.getenv("GROQ_API_KEY")
         self.use_ai = bool(self.api_key)
         
     def validate(self, image_path: str) -> Dict:
@@ -83,10 +83,16 @@ class ChartValidator:
         Use OpenAI Vision API to validate chart.
         """
         try:
-            # Encode image to base64
-            with open(image_path, "rb") as image_file:
-                base64_image = base64.b64encode(image_file.read()).decode('utf-8')
+            # Detect if it's a Groq key
+            is_groq = self.api_key.startswith("gsk_")
             
+            if is_groq:
+                endpoint = "https://api.groq.com/openai/v1/chat/completions"
+                model = "llama-3.2-11b-vision-preview" # Groq vision model
+            else:
+                endpoint = "https://api.openai.com/v1/chat/completions"
+                model = "gpt-4o-mini"
+
             # Prepare the prompt
             prompt = """Analyze this image and determine if it is a trading chart (candlestick chart, price chart, or technical analysis chart).
 
@@ -94,27 +100,32 @@ A valid trading chart MUST contain:
 1. Candlesticks, bars, or line chart showing price movement
 2. Time axis (horizontal) with dates/times
 3. Price axis (vertical) with price levels
-4. Grid lines or structured layout
-5. Trading indicators (optional but common)
 
 Respond in JSON format:
 {
     "is_chart": true/false,
     "confidence": 0-100,
     "detected_features": ["feature1", "feature2", ...],
+    "symbol": "e.g. BTCUSD, EURUSD, XAUUSD or 'Unknown'",
+    "timeframe": "e.g. 15m, 1h, 1d, 1w or 'Unknown'",
     "reason": "brief explanation"
 }
 
-If this is NOT a trading chart (e.g., photo, screenshot of text, random image), set is_chart to false."""
+If this is NOT a trading chart (e.g., photo, screenshot of text, random image), set is_chart to false.
+Also, if the image is blurry or unreadable, set is_chart to false and specify why in reason."""
 
-            # Call OpenAI Vision API
+            # Encode image to base64
+            with open(image_path, "rb") as image_file:
+                base64_image = base64.b64encode(image_file.read()).decode('utf-8')
+
+            # Call API
             headers = {
                 "Content-Type": "application/json",
                 "Authorization": f"Bearer {self.api_key}"
             }
             
             payload = {
-                "model": "gpt-4o-mini",
+                "model": model,
                 "messages": [
                     {
                         "role": "user",
@@ -136,7 +147,7 @@ If this is NOT a trading chart (e.g., photo, screenshot of text, random image), 
             }
             
             response = requests.post(
-                "https://api.openai.com/v1/chat/completions",
+                endpoint,
                 headers=headers,
                 json=payload,
                 timeout=30
@@ -160,6 +171,8 @@ If this is NOT a trading chart (e.g., photo, screenshot of text, random image), 
                 confidence = ai_result.get("confidence", 0)
                 features = ai_result.get("detected_features", [])
                 reason = ai_result.get("reason", "")
+                symbol = ai_result.get("symbol", "Unknown")
+                detected_tf = ai_result.get("timeframe", "Unknown")
                 
                 if is_chart and confidence >= 70:
                     return {
@@ -167,7 +180,9 @@ If this is NOT a trading chart (e.g., photo, screenshot of text, random image), 
                         "confidence": confidence,
                         "message": "Valid trading chart detected",
                         "detected_features": features,
-                        "reason": reason
+                        "reason": reason,
+                        "symbol": symbol,
+                        "timeframe": detected_tf
                     }
                 else:
                     return {
@@ -175,7 +190,9 @@ If this is NOT a trading chart (e.g., photo, screenshot of text, random image), 
                         "confidence": confidence,
                         "message": f"This is not a trading chart. {reason}",
                         "detected_features": features,
-                        "reason": reason
+                        "reason": reason,
+                        "symbol": symbol,
+                        "timeframe": detected_tf
                     }
             else:
                 logger.error(f"OpenAI API error: {response.status_code}")
@@ -218,41 +235,41 @@ If this is NOT a trading chart (e.g., photo, screenshot of text, random image), 
             # Sample pixels
             pixels = list(img.getdata())
             
-            # Count unique colors (charts have limited palette)
-            unique_colors = len(set(pixels[:1000]))  # Sample first 1000 pixels
+            # Count unique colors (charts have limited palette but anti-aliasing adds many)
+            unique_colors = len(set(pixels[:2000]))  # Sample more pixels
             
-            if 10 <= unique_colors <= 200:
+            if 5 <= unique_colors <= 2000:
                 features.append("chart_color_palette")
-                confidence += 20
+                confidence += 25
             
             # Check for dark/light background (common in charts)
             avg_brightness = sum(sum(p) for p in pixels[:1000]) / (len(pixels[:1000]) * 3)
             
-            if avg_brightness < 50 or avg_brightness > 200:
-                features.append("chart_background")
-                confidence += 15
+            if avg_brightness < 80 or avg_brightness > 180:
+                features.append("chart_background_profile")
+                confidence += 10
                 
         except Exception as e:
             logger.warning(f"Color analysis failed: {e}")
         
         # Check 4: File size (charts are usually moderate size)
         file_size = os.path.getsize(image_path)
-        if 10_000 < file_size < 5_000_000:  # 10KB to 5MB
+        if 5_000 < file_size < 10_000_000:  # 5KB to 10MB
             features.append("reasonable_file_size")
             confidence += 10
         
         # Check 5: Aspect ratio suggests structured content
-        if 1.5 <= aspect_ratio <= 2.5:
+        if 1.0 <= aspect_ratio <= 3.5:
             features.append("typical_chart_aspect_ratio")
             confidence += 20
         
-        # Decision threshold
-        is_valid = confidence >= 50
+        # Decision threshold - lowered slightly for better UX
+        is_valid = confidence >= 40
         
         if is_valid:
             message = "Image appears to be a chart (heuristic validation)"
         else:
-            message = "This image does not appear to be a trading chart. Please upload a valid chart screenshot."
+            message = "This image does not appear to be a trading chart. Please upload a clear chart screenshot."
         
         return {
             "valid": is_valid,

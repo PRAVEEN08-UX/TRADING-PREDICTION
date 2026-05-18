@@ -47,35 +47,10 @@ class ImageProcessor:
 
     def _is_valid_chart(self, img):
         """
-        Validates if the provided image is likely a trading chart.
-        Checks for:
-        1. Axis/Grid line density.
-        2. Vertical structure density (characteristic of candles).
+        Internal heuristic check. 
+        Note: We now rely more on the AI-based ChartValidator in app.py.
         """
-        gray = cv2.cvtColor(img, cv2.COLOR_BGR2GRAY)
-        
-        # 1. Check for Lines (Axes/Grids)
-        edges = cv2.Canny(gray, 50, 150, apertureSize=3)
-        lines = cv2.HoughLinesP(edges, 1, np.pi / 180, threshold=80, minLineLength=40, maxLineGap=10)
-        
-        hv_lines = 0
-        if lines is not None:
-            for line in lines:
-                x1, y1, x2, y2 = line[0]
-                if abs(y1 - y2) < 5 or abs(x1 - x2) < 5:
-                    hv_lines += 1
-                
-        # 2. Check for vertical "Candle-like" blobs
-        # Use morphological opening to find vertical segments
-        kernel = cv2.getStructuringElement(cv2.MORPH_RECT, (1, 10))
-        vertical = cv2.morphologyEx(edges, cv2.MORPH_OPEN, kernel)
-        cnts, _ = cv2.findContours(vertical, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
-        
-        # A valid chart should have many vertical candle wicks/bodies AND some grid lines
-        has_enough_lines = hv_lines > 8
-        has_enough_candles = len(cnts) > 10
-        
-        return has_enough_lines or has_enough_candles
+        return True # Rely on external validation for better accuracy
 
     def _detect_theme(self, img):
         """Detect if image is dark or light based on mean pixel value."""

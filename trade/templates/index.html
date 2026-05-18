@@ -6,6 +6,7 @@
     <title>MMC Algorithmic Trading Dashboard</title>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="/static/style.css">
+    <link rel="stylesheet" href="/static/signals.css">
 </head>
 <body>
     <!-- Full-screen TradingView Background -->
@@ -256,11 +257,86 @@
             <!-- Signals Page -->
             <section id="page-signals" class="page-content">
                 <header>
-                    <h1>Signals Archive</h1>
-                    <p>History of all generated trade signals</p>
+                    <div>
+                        <h1>Live Signals Dashboard</h1>
+                        <p>Real-time institutional trade alerts and logic</p>
+                    </div>
+                    
+                    <div class="signals-stats" style="display: flex; gap: 20px;">
+                        <div class="mini-stat">
+                            <span class="label">Accuracy</span>
+                            <span class="value" id="sig-accuracy">0%</span>
+                        </div>
+                        <div class="mini-stat">
+                            <span class="label">Total Alerts</span>
+                            <span class="value" id="sig-total">0</span>
+                        </div>
+                    </div>
                 </header>
-                <div class="card">
-                    <p class="empty-state">No archived signals found. Run the logic engine to generate new ones.</p>
+
+                <!-- Session Cards & Timezone Selector -->
+                <div class="card filter-card animate-in stagger-1" style="margin-bottom: 24px;">
+                    <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 16px;">
+                        <div style="display: flex; gap: 12px; align-items: center;">
+                            <span class="icon">🌍</span>
+                            <span style="font-size: 0.8rem; font-weight: 700; color: var(--primary);">SELECT TIMEZONE:</span>
+                            <select id="app-timezone" class="th-input" style="min-width: 200px; background: rgba(0,0,0,0.2); color: white;">
+                                <option value="auto">Auto Detect (Local)</option>
+                                <option value="5.5">India (IST) - GMT+5:30</option>
+                                <option value="-5">USA (EST) - GMT-5</option>
+                                <option value="0">London (GMT) - GMT+0</option>
+                                <option value="9">Tokyo (JST) - GMT+9</option>
+                                <option value="4">Dubai (GST) - GMT+4</option>
+                            </select>
+                        </div>
+                        <div id="live-world-clock" style="font-family: 'JetBrains Mono', monospace; font-size: 1.1rem; color: white; text-shadow: 0 0 10px var(--primary);">
+                            00:00:00
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Market Session Cards -->
+                <div class="sessions-grid animate-in stagger-2" style="margin-bottom: 32px;">
+                    <!-- Cards will be rendered by JS -->
+                </div>
+
+                <!-- Signal Filters -->
+                <div class="card filter-card animate-in stagger-3" style="margin-bottom: 24px; padding: 16px 24px;">
+                    <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 16px;">
+                        <div style="display: flex; gap: 12px; align-items: center;">
+                            <span class="icon">🔍</span>
+                            <select id="filter-pair" class="th-input" style="min-width: 120px;">
+                                <option value="all">All Pairs</option>
+                                <option value="BTCUSD">BTCUSD</option>
+                                <option value="EURUSD">EURUSD</option>
+                                <option value="XAUUSD">XAUUSD</option>
+                            </select>
+                            <select id="filter-side" class="th-input" style="min-width: 100px;">
+                                <option value="all">All Sides</option>
+                                <option value="BUY">Buy</option>
+                                <option value="SELL">Sell</option>
+                            </select>
+                        </div>
+                        <div style="display: flex; align-items: center; gap: 8px;">
+                            <span style="font-size: 0.8rem; color: var(--text-muted); font-weight: 600;">STATUS:</span>
+                            <div style="display: flex; gap: 6px;">
+                                <span class="badge badge-bullish" style="cursor: pointer; opacity: 0.8;">Active</span>
+                                <span class="badge badge-bearish" style="cursor: pointer; opacity: 0.8;">Closed</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Signals Container -->
+                <div id="signals-live-container" class="signals-grid">
+                    <div class="card empty-signals-card" style="grid-column: 1 / -1; text-align: center; padding: 60px;">
+                        <div style="font-size: 3rem; margin-bottom: 20px;">📡</div>
+                        <h3>No Live Signals Detected</h3>
+                        <p style="color: var(--text-muted); margin-bottom: 24px;">Run the MTF logic engine on the dashboard to generate institutional signals.</p>
+                        <button class="btn-primary" onclick="document.querySelector('[data-page=\'dashboard\']').click()">
+                            Go to Dashboard
+                        </button>
+                    </div>
                 </div>
             </section>
 
@@ -313,10 +389,10 @@
                     <h3>API Keys</h3>
                     <div style="display: flex; flex-direction: column; gap: 15px;">
                         <div>
-                            <label style="display: block; margin-bottom: 5px; font-size: 0.8rem; color: var(--text-muted);">OpenAI API Key</label>
-                            <input type="password" value="sk-...................." style="width: 100%; background: rgba(0,0,0,0.05); border: 1px solid var(--border); padding: 10px; border-radius: 6px; color: var(--text-main);">
+                            <label style="display: block; margin-bottom: 5px; font-size: 0.8rem; color: var(--text-muted);">OpenAI or Groq API Key</label>
+                            <input type="password" id="settings-api-key" placeholder="sk-... or gsk-..." style="width: 100%; background: rgba(0,0,0,0.05); border: 1px solid var(--border); padding: 10px; border-radius: 6px; color: var(--text-main);">
                         </div>
-                        <button class="btn-primary" style="width: fit-content;">Save Changes</button>
+                        <button class="btn-primary" id="save-settings-btn" style="width: fit-content;">Save Changes</button>
                     </div>
                 </div>
             </section>
