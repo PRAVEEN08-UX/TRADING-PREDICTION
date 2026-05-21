@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react';
 import { UploadCloud, Image as ImageIcon, AlertCircle, CheckCircle, Loader2 } from 'lucide-react';
-import { isValidImageType } from '../utils/helpers';
+import { isValidImageType, getBackendUrl } from '../utils/helpers';
 
 export default function ChartUploader({ onUpload }) {
   const fileInputRef = useRef(null);
@@ -21,7 +21,8 @@ export default function ChartUploader({ onUpload }) {
       const formData = new FormData();
       formData.append('image', file);
 
-      const response = await fetch('/api/validate-chart', {
+      const backendUrl = getBackendUrl();
+      const response = await fetch(backendUrl + '/api/validate-chart', {
         method: 'POST',
         body: formData
       });

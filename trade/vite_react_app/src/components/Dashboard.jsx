@@ -3,6 +3,7 @@ import UploadBox from './UploadBox';
 import AnalysisPanel from './AnalysisPanel';
 import { analyzeImage } from '../utils/analysis';
 import { LineChart, Zap } from 'lucide-react';
+import { getBackendUrl } from '../utils/helpers';
 
 const Dashboard = () => {
   const [images, setImages] = useState({
@@ -27,9 +28,7 @@ const Dashboard = () => {
   };
 
   // ─── BACKEND URL CONFIG ───────────────────────────────────────────────────────
-  const BACKEND_URL = window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1'
-      ? ''
-      : (window.MMC_BACKEND_URL || 'https://mmc-trade-api.onrender.com'); // Put your Render URL here
+  const BACKEND_URL = getBackendUrl();
   // ──────────────────────────────────────────────────────────────────────────────
 
   useEffect(() => {

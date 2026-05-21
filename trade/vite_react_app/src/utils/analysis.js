@@ -1,3 +1,5 @@
+import { getBackendUrl } from './helpers';
+
 /**
  * Mock analysis engine that simulates multi-timeframe AI logic.
  * 
@@ -14,13 +16,8 @@ export const analyzeImage = async (images) => {
     }
   });
 
-  // ─── BACKEND URL CONFIG ───────────────────────────────────────────────────────
-  const BACKEND_URL = window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1'
-      ? ''
-      : (window.MMC_BACKEND_URL || 'https://mmc-trade-api.onrender.com'); // Put your Render URL here
-  // ──────────────────────────────────────────────────────────────────────────────
-
-  const response = await fetch(BACKEND_URL + '/api/analyze-image', {
+  const backendUrl = getBackendUrl();
+  const response = await fetch(backendUrl + '/api/analyze-image', {
     method: 'POST',
     body: formData,
   });

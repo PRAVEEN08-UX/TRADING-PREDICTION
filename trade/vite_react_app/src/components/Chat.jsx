@@ -1,5 +1,6 @@
 import { useState, useRef, useEffect } from 'react';
 import { MessageSquare, Send, Loader2, AlertCircle } from 'lucide-react';
+import { getBackendUrl } from '../utils/helpers';
 
 const Chat = () => {
   const [messages, setMessages] = useState([
@@ -55,7 +56,8 @@ const Chat = () => {
       // Create abort controller for this request
       abortControllerRef.current = new AbortController();
 
-      const response = await fetch('/api/chat/stream', {
+      const backendUrl = getBackendUrl();
+      const response = await fetch(backendUrl + '/api/chat/stream', {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
